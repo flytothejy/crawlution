@@ -9,9 +9,9 @@ export const CONFIG = {
   hitstopMul: 1, // 한 판 5분(8분에서 줄임), 끝나면 점수 순위
 
   // 이동(조작감: 빠릿하게). 속도 = (180 + 1.5 × (레벨−1) + 진화 보너스) × 계열 배율
-  baseSpeed: 180,
-  speedPerLevel: 1.5,
-  evoSpeed: [0, 0, 5, 10], // 단계(1 어린 모습, 2 성충, 3 각성)
+  baseSpeed: 188, // 2026-11-28: 레벨·진화로 빨라지지 않게(레벨 1 180 → 각성 ~205였던 것을 판 평균쯤으로 고정)
+  speedPerLevel: 0,
+  evoSpeed: [0, 0, 0, 0], // 단계(1 어린 모습, 2 성충, 3 각성) — 진화해도 속도는 같다
   boostMul: 1.75,
   sneakMul: 0.55,
   turnRate: (560 * Math.PI) / 180, // 초당 최대 회전
@@ -32,7 +32,7 @@ export const CONFIG = {
   // 레벨과 영양
   maxLevel: 16,
   evoLevels: [0, 1, 5, 10], // 이 레벨에 이 단계가 된다
-  evoMul: [0, 1, 1.2, 1.45], // 진화 배율 E
+  evoMul: [0, 1, 1.1, 1.2], // 진화 배율 E
   nutBase: 20, // 다음 레벨까지 = 20 + 8 × (레벨 − 1)
   nutStep: 7,
   nutMul: 1.25, // 전체 영양 배율(5분 판: 각성 2분 30초 안팎이 목표, 8분 판 때는 0.78)
@@ -44,14 +44,17 @@ export const CONFIG = {
   // 체력·싸움 (기술 수치표 공통 공식)
   hpScale: 1.6, // 전체 체력 배율(2026-11-26: 1 → 1.6, 1:1 결판 4.4초 → 약 9초)(공격:체력 비율 손잡이). 기준은 balance/weights.ts의 TARGET
   hpBase: 60,
-  hpPerLevel: 0.1,
+  hpPerLevel: 0.06,
   hpPerSeg: 0.6,
   biteBase: 8,
-  bitePerLevel: 0.06,
+  bitePerLevel: 0.035,
   skillBase: 30, // 기준 피해 B
-  skillPerLevel: 0.08,
+  skillPerLevel: 0.045,
   biteCooldown: 0.35,
-  recoilLevelGap: 3, // 나보다 레벨이 이만큼 높은 몸에 박으면 반동
+  gapDmgUp: 0.05, // 레벨 차 보정: 나보다 레벨 높은 적을 때리면 차 1마다 +5%
+  gapDmgDown: 0.05, // 나보다 레벨 낮은 적을 때리면 차 1마다 ÷(1+5%)
+  gapCap: 6, // 보정은 레벨 차 6까지
+  recoilLevelGap: 5, // 나보다 레벨이 이만큼 높은 몸에 박으면 반동(봇은 이만큼 높은 적을 위험으로 봄) — 3→5: 3레벨 차부터 승률이 뚝 떨어지던 절벽 완화
   recoilMul: 0.5,
   guardMul: 0.5, // 웅크리기 중 받는 피해
   regenDelay: 3,

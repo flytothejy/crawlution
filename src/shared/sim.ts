@@ -447,9 +447,18 @@ export class Simulation {
     const p = this.makeSnake(0, this.playerName, true, sp, lo.form, v3 ? [] : lo.traits, v3 ? kitOf(sp.id) : null); // 3판: 출전 전 특성 없음
     p.lives = CONFIG.lives;
     this.snakes.push(p);
-    this.spawnAt(p, 0, 0, this.rng.range(0, Math.PI * 2), CONFIG.startSegments);
-    const startLv = Math.max(1, Math.min(CONFIG.maxLevel, Math.floor(this.opts.startLevel ?? 1)));
-    if (startLv > 1) this.autoLevel(p, startLv - 1);
+    // 시작 레벨: 시험용 startLevel이 없으면 단계의 봇 시작 레벨과 같게(정글 3·천적의 땅 4 — 나만 1에서 시작하던 문제)
+    const tierLv = tierOf(this.opts.tier).botLevel;
+    const startLv = Math.max(1, Math.min(CONFIG.maxLevel, Math.floor(this.opts.startLevel ?? tierLv)));
+    this.spawnAt(p, 0, 0, this.rng.range(0, Math.PI * 2), CONFIG.startSegments + (this.opts.startLevel === undefined ? (startLv - 1) * 6 : 0));
+    if (startLv > 1 && this.opts.startLevel !== undefined) this.autoLevel(p, startLv - 1);
+    else if (startLv > 1) {
+      // 카드는 판이 시작되면 직접 고른다(밀린 카드로 쌓아 둠)
+      p.level = startLv;
+      p.evo = evoOf(startLv);
+      p.pending = startLv - 1;
+      this.updateSize(p);
+    }
     this.startBonus(p);
     this.fullHeal(p);
     // 봇: 계열을 고르게(같은 계열 최대 2마리)
@@ -1693,6 +1702,12 @@ export class Simulation {
         if (this.inst(a, 'raid') && t.fam.id === 'bee') d *= 1.3;
         if (this.inst(a, 'heat') && t.fam.id === 'wasp') d *= 1.3;
       }
+    }
+    // 레벨 차 보정: 낮은 쪽이 때리면 더 아프고 높은 쪽이 때리면 덜 아프다(차 최대 gapCap까지). 레벨 차 승률 곡선을 완만하게.
+    // 필살기 상한(최대 체력 40%)보다 먼저 곱한다
+    if (a !== t && !a.isBoss && !t.isBoss && a.level !== t.level) {
+      const g = Math.max(-CONFIG.gapCap, Math.min(CONFIG.gapCap, t.level - a.level));
+      d *= g > 0 ? 1 + CONFIG.gapDmgUp * g : 1 / (1 + CONFIG.gapDmgDown * -g);
     }
     if (ult) {
       const used = ult.get(t.id) ?? 0;

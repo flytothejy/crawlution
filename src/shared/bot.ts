@@ -41,7 +41,8 @@ export function botThink(sim: Simulation, s: Snake, dt: number): Command {
     let best = range;
     for (const o of sim.snakes) {
       if (!sim.onField(o) || o.id === s.id || o.isBoss || o.invulnT > 0 || invisible(sim, o)) continue;
-      const tooStrong = persona === 'brawler' ? o.level > s.level + 2 : persona === 'hunter' ? o.level > s.level + 1 : o.level > s.level - 2;
+      // 레벨 차 보정이 생겨 높은 적도 잡을 만하다: 싸움꾼은 4, 사냥꾼은 3 높은 적까지 덤빈다(2026-11-28: 2·1에서 올림)
+      const tooStrong = persona === 'brawler' ? o.level > s.level + 4 : persona === 'hunter' ? o.level > s.level + 3 : o.level > s.level - 2;
       if (tooStrong) continue;
       const [ox, oy] = seenAt(o);
       const d = dhypot(ox - s.x, oy - s.y);
