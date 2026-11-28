@@ -33,7 +33,7 @@ check('깨진 저장은 새로', parseProfile('{oops').unlocked.length === 8);
 // 단계가 시뮬레이션에 들어감
 const sim = new Simulation(7, '나', { power: 1, bots: 20, map: 'grass', loadout: { species: 'rhino', form: '', traits: [] }, v3: true, tier: 4 });
 const bots = sim.snakes.filter((s) => !s.isPlayer && !s.isBoss);
-check('4단계: 봇이 레벨 4로 시작, 반응이 빠름', bots.every((b) => b.level === 4) && Math.max(...bots.map((b) => b.react)) <= 0.3, `레벨 ${bots[0].level}`);
+check('4단계: 모두 레벨 1로 시작(나·봇 같음), 봇 반응이 빠름', bots.every((b) => b.level === 1) && sim.snakes[0].level === 1 && Math.max(...bots.map((b) => b.react)) <= 0.3, `레벨 ${bots[0].level}·나 ${sim.snakes[0].level}`);
 const sim1 = new Simulation(7, '나', { power: 1, bots: 20, map: 'grass', loadout: { species: 'rhino', form: '', traits: [] }, v3: true });
 check('단계 없음 = 1단계(예전과 같은 봇)', sim1.snakes.filter((s) => !s.isPlayer).every((b) => b.level === 1));
 
