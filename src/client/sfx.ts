@@ -75,11 +75,15 @@ export function fxSound(kind: string, wk?: string): SoundName | null {
     case 'hop':
       return wk === 'jump' ? 'wingDash' : 'flit';
     case 'lifted':
-      return 'impact';
+      // 떨어지며 꽝: 적을 내던지는 동작에만. 다른 자세(몸 말기·휘감기·반응)는 계열 기술 소리가 맡는다
+      return wk && THROWN.has(wk) ? 'impact' : null;
     default:
       return null;
   }
 }
+const THROWN = new Set(['thrown', 'tossed', 'skyhurl', 'fling']);
+/** 내 기술에서는 계열 기술 소리가 대신 내는 공통 예고 소리 */
+export const OWN_SKIP = new Set<SoundName>(['windup', 'windupWing']);
 /** 예고가 있는 기술: 시전 순간의 일반 기술 소리를 내지 않는다 */
 export const MOTION_FX = new Set(['windup', 'push', 'hop']);
 
@@ -167,14 +171,14 @@ export class Sfx {
     if (!b) return this.play(tier, k);
     if (tier === 'hit') {
       if (!this.gate('hit', 45)) return;
-      this.sample(b, 0.42 * k, true);
+      this.sample(b, 0.42 * k, true, 1, BITE[fam]);
     } else if (tier === 'hitBig') {
       if (!this.gate('hitBig', 60)) return;
-      this.sample(b, 0.62 * k, false, 0.8 + Math.random() * 0.05);
+      this.sample(b, 0.62 * k, false, 0.8 + Math.random() * 0.05, BITE[fam]);
     } else {
-      this.sample(b, 0.62 * k, false, 0.84);
+      this.sample(b, 0.62 * k, false, 0.84, BITE[fam]);
       const c = this.buf.get('crit');
-      if (c) this.sample(c, 0.38 * k, false);
+      if (c) this.sample(c, 0.38 * k, false, 1, 'crit');
       else this.play('crit', 0.6 * k);
     }
   }
@@ -187,11 +191,12 @@ export class Sfx {
     if (!this.sound || !this.ctx || !this.master || this.ctx.state !== 'running') return;
     const b = this.buf.get(SKILL[fam] ?? '');
     if (!b) return soft ? undefined : this.play('skill', k);
-    this.sample(b, (soft ? 0.28 : 0.5) * k, false, SLOT_RATE[slot] ?? 1);
+    this.sample(b, (soft ? 0.44 : 0.52) * k, false, SLOT_RATE[slot] ?? 1, SKILL[fam] + (soft ? '(soft)' : ''));
   }
 
-  private sample(b: AudioBuffer, vol: number, vary: boolean, rate = 1) {
+  private sample(b: AudioBuffer, vol: number, vary: boolean, rate = 1, key = '') {
     const ctx = this.ctx!;
+    (globalThis as { __sfxLog?: string[] }).__sfxLog?.push(key + '@' + rate.toFixed(2));
     const src = ctx.createBufferSource();
     src.buffer = b;
     src.playbackRate.value = vary ? rate * (0.93 + Math.random() * 0.14) : rate;
@@ -272,7 +277,7 @@ export class Sfx {
     if (b) {
       const g = GATE[name];
       if (g && !this.gate(name, g)) return;
-      this.sample(b, (SVOL[name] ?? 0.5) * k, VARY.has(name));
+      this.sample(b, (SVOL[name] ?? 0.5) * k, VARY.has(name), 1, name);
       return;
     }
     if (name in SYNTH_STANDIN) name = SYNTH_STANDIN[name as keyof typeof SYNTH_STANDIN]!;

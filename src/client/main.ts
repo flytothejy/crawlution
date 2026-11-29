@@ -11,7 +11,7 @@ import { kitOf, V3_ROSTER } from '../shared/kit';
 import { SLOT_NAME, V3_BY_ID, V3_FAMILIES, V3_FAMILY, type V3FamId } from '../shared/v3';
 import { Input } from './input';
 import { famColor, GameRenderer, lookKey, type Frame, type FrameSnake } from './renderer';
-import { fxSound, MOTION_FX, Sfx, ULT_SOUND } from './sfx';
+import { fxSound, MOTION_FX, OWN_SKIP, Sfx, ULT_SOUND } from './sfx';
 import { loadSettings, saveSettings, SECTIONS, SON_POWER, type Settings } from './settings';
 import { platform } from './platform';
 import { applyMatch, evoNode, levelInfo, parseProfile, stars, unlock, unlockState, type Gains, type Profile } from '../shared/progress';
@@ -248,7 +248,7 @@ function playSounds(s: Snapshot, byId: Map<number, SnakeView>) {
       case 'fx': {
         const nm = fxSound(e.kind, e.wk);
         if (!nm) break;
-        if (e.snake === me) sfx.play(nm);
+        if (e.snake === me) OWN_SKIP.has(nm) || sfx.play(nm);
         else if (near(e.x, e.y)) sfx.play(nm, 0.35);
         if (e.snake === me && (nm === 'slam' || nm === 'land')) sfx.buzz(45);
         break;

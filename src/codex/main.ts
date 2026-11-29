@@ -13,7 +13,7 @@ import { GameRenderer, type Frame, type FrameSnake } from '../client/renderer';
 import measured from './measured.json';
 import { themeOf } from '../client/fxtheme';
 import { startDash } from '../shared/skills';
-import { fxSound, MOTION_FX, Sfx, ULT_SOUND } from '../client/sfx';
+import { fxSound, MOTION_FX, OWN_SKIP, Sfx, ULT_SOUND } from '../client/sfx';
 import { SLOT_LV, SLOT_NAME, V3_BY_ID, V3_FAMILIES, V3_FAMILY, V3_SPECIES, v3Kit, type V3FamId, type V3Family, type V3Play, type V3React, type V3Skill, type V3Slot, type V3Species } from '../shared/v3';
 import type { FxKind } from '../shared/types';
 
@@ -237,7 +237,7 @@ function stepScene() {
   for (const e of snap.events) {
     if (e.type === 'fx' && e.snake === me.id) {
       const nm = fxSound(e.kind, e.wk);
-      if (nm) sfx.play(nm);
+      if (nm && !OWN_SKIP.has(nm)) sfx.play(nm);
     } else if (e.type === 'skill' && e.snake === me.id) {
       if (e.slot === 'ult') quiet.has(e.snake) || sfx.play(ULT_SOUND[v3s.fam] ?? 'molt', 0.8);
       else sfx.skillCast(v3s.fam, e.slot, 0.8, quiet.has(e.snake));
