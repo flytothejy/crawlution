@@ -125,9 +125,16 @@ export class Sfx {
     if (this.loading || !this.ctx || !this.samples) return;
     this.loading = true;
     const ctx = this.ctx;
+    // 아티팩트 화면은 fetch(data:)를 막으므로 data: 주소는 직접 푼다
+    const bytes = (url: string): Promise<ArrayBuffer> => {
+      if (!url.startsWith('data:')) return fetch(url).then((r) => r.arrayBuffer());
+      const bin = atob(url.slice(url.indexOf(',') + 1));
+      const a = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i);
+      return Promise.resolve(a.buffer);
+    };
     for (const [name, url] of Object.entries(SAMPLE_URL)) {
-      fetch(url)
-        .then((r) => r.arrayBuffer())
+      bytes(url)
         .then((b) => ctx.decodeAudioData(b))
         .then((ab) => void this.buf.set(name, ab))
         .catch(() => {
