@@ -41,6 +41,12 @@ const BITE: Record<string, string> = {
   bee: 'biteBee', ant: 'biteAnt', spider: 'biteSpider', butterfly: 'biteButterfly',
 };
 export type BiteTier = 'hit' | 'hitBig' | 'crit';
+/** 계열별 기술 소리(파일 이름). 칸마다 음높이를 바꾼다: 공격 그대로, 방어 낮게, 특수 높게 */
+const SKILL: Record<string, string> = {
+  beetle: 'skillBeetle', centipede: 'skillCentipede', mantis: 'skillMantis', dragonfly: 'skillDragonfly',
+  bee: 'skillBee', ant: 'skillAnt', spider: 'skillSpider', butterfly: 'skillButterfly',
+};
+const SLOT_RATE: Record<string, number> = { main: 1, sub: 0.84, spc: 1.16 };
 /** 계열별 필살기 소리 */
 export const ULT_SOUND: Record<string, SoundName> = {
   beetle: 'ultBeetle', centipede: 'ultCentipede', mantis: 'ultMantis', dragonfly: 'ultDragonfly',
@@ -171,6 +177,17 @@ export class Sfx {
       if (c) this.sample(c, 0.38 * k, false);
       else this.play('crit', 0.6 * k);
     }
+  }
+
+  /**
+   * 내 기술(필살기 빼고) 소리. soft: 움직임 소리가 따로 나는 기술이라 작게 깔기만 한다
+   * (계열 소리가 없으면 soft는 아무 소리도 안 낸다)
+   */
+  skillCast(fam: string, slot: string, k = 1, soft = false) {
+    if (!this.sound || !this.ctx || !this.master || this.ctx.state !== 'running') return;
+    const b = this.buf.get(SKILL[fam] ?? '');
+    if (!b) return soft ? undefined : this.play('skill', k);
+    this.sample(b, (soft ? 0.28 : 0.5) * k, false, SLOT_RATE[slot] ?? 1);
   }
 
   private sample(b: AudioBuffer, vol: number, vary: boolean, rate = 1) {

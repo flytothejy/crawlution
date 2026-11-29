@@ -238,7 +238,10 @@ function stepScene() {
     if (e.type === 'fx' && e.snake === me.id) {
       const nm = fxSound(e.kind, e.wk);
       if (nm) sfx.play(nm);
-    } else if (e.type === 'skill' && e.snake === me.id && !quiet.has(e.snake)) sfx.play(e.slot === 'ult' ? (ULT_SOUND[v3s.fam] ?? 'molt') : 'skill', 0.8);
+    } else if (e.type === 'skill' && e.snake === me.id) {
+      if (e.slot === 'ult') quiet.has(e.snake) || sfx.play(ULT_SOUND[v3s.fam] ?? 'molt', 0.8);
+      else sfx.skillCast(v3s.fam, e.slot, 0.8, quiet.has(e.snake));
+    }
     else if (e.type === 'hit' && e.by === me.id && e.dmg > 0) sfx.bite(v3s.fam, e.kind === 'crit' || e.kind === 'ult' ? 'crit' : e.dmg > 60 ? 'hitBig' : 'hit', 0.8);
   }
   if (!me.alive || (loop && sceneT > curLen)) setupScene();

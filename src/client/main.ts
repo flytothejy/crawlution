@@ -241,7 +241,7 @@ function playSounds(s: Snapshot, byId: Map<number, SnakeView>) {
         const quiet = motionIds.has(e.snake); // 예고 동작이 있는 기술은 모션 소리가 대신한다
         if (e.snake === me) {
           if (e.slot === 'ult') (sfx.play(ULT_SOUND[v3Of(LO.species).fam] ?? 'molt'), sfx.buzz([40, 30, 120]));
-          else (quiet || sfx.play('skill'), sfx.buzz(30));
+          else (sfx.skillCast(v3Of(LO.species).fam, e.slot, 1, quiet), sfx.buzz(30));
         } else if (near(e.x, e.y) && !quiet) sfx.play('skill', e.slot === 'ult' ? 0.6 : 0.25);
         break;
       }
