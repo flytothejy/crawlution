@@ -35,6 +35,12 @@ const SYNTH_STANDIN: Partial<Record<SoundName, SoundName>> = {
   back: 'click', tab: 'click', unlock: 'molt', start: 'respawn',
   ultBeetle: 'molt', ultCentipede: 'molt', ultMantis: 'molt', ultDragonfly: 'molt', ultBee: 'molt', ultAnt: 'molt', ultSpider: 'molt', ultButterfly: 'molt',
 };
+/** 계열별 물기 소리(파일 이름). 세게 물기·치명타는 이 소리를 바꿔서 낸다 */
+const BITE: Record<string, string> = {
+  beetle: 'biteBeetle', centipede: 'biteCentipede', mantis: 'biteMantis', dragonfly: 'biteDragonfly',
+  bee: 'biteBee', ant: 'biteAnt', spider: 'biteSpider', butterfly: 'biteButterfly',
+};
+export type BiteTier = 'hit' | 'hitBig' | 'crit';
 /** 계열별 필살기 소리 */
 export const ULT_SOUND: Record<string, SoundName> = {
   beetle: 'ultBeetle', centipede: 'ultCentipede', mantis: 'ultMantis', dragonfly: 'ultDragonfly',
@@ -143,11 +149,35 @@ export class Sfx {
     }
   }
 
-  private sample(b: AudioBuffer, vol: number, vary: boolean) {
+  /**
+   * 내가 문 소리. 계열 소리가 있으면
+   * - 일반: 그대로(음높이 살짝씩)
+   * - 세게: 낮고 크게
+   * - 치명타: 낮고 크게 + 공통 치명타 소리를 겹친다
+   */
+  bite(fam: string, tier: BiteTier, k = 1) {
+    if (!this.sound || !this.ctx || !this.master || this.ctx.state !== 'running') return;
+    const b = this.buf.get(BITE[fam] ?? '');
+    if (!b) return this.play(tier, k);
+    if (tier === 'hit') {
+      if (!this.gate('hit', 45)) return;
+      this.sample(b, 0.42 * k, true);
+    } else if (tier === 'hitBig') {
+      if (!this.gate('hitBig', 60)) return;
+      this.sample(b, 0.62 * k, false, 0.8 + Math.random() * 0.05);
+    } else {
+      this.sample(b, 0.62 * k, false, 0.84);
+      const c = this.buf.get('crit');
+      if (c) this.sample(c, 0.38 * k, false);
+      else this.play('crit', 0.6 * k);
+    }
+  }
+
+  private sample(b: AudioBuffer, vol: number, vary: boolean, rate = 1) {
     const ctx = this.ctx!;
     const src = ctx.createBufferSource();
     src.buffer = b;
-    if (vary) src.playbackRate.value = 0.93 + Math.random() * 0.14;
+    src.playbackRate.value = vary ? rate * (0.93 + Math.random() * 0.14) : rate;
     const g = ctx.createGain();
     g.gain.value = vol;
     src.connect(g).connect(this.master!);

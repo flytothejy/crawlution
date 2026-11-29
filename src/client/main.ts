@@ -224,9 +224,9 @@ function playSounds(s: Snapshot, byId: Map<number, SnakeView>) {
       case 'hit': {
         if (e.by === me && e.snake !== me) {
           if (e.blocked) sfx.play('block', 0.6);
-          else if (e.kind === 'crit' || e.kind === 'ult') (sfx.play('crit'), sfx.buzz(45));
-          else if (e.dmg >= 25) (sfx.play('hitBig'), sfx.buzz(14));
-          else if (e.dmg > 0 && e.kind !== 'poison') sfx.play('hit', e.kind === 'minion' ? 0.4 : 1);
+          else if (e.kind === 'crit' || e.kind === 'ult') (sfx.bite(v3Of(LO.species).fam, 'crit'), sfx.buzz(45));
+          else if (e.dmg >= 25) (sfx.bite(v3Of(LO.species).fam, 'hitBig'), sfx.buzz(14));
+          else if (e.dmg > 0 && e.kind !== 'poison') e.kind === 'minion' ? sfx.play('hit', 0.4) : sfx.bite(v3Of(LO.species).fam, 'hit');
         } else if (e.snake === me) {
           if (e.blocked) sfx.play('block');
           else if (e.dmg > 0 && e.kind !== 'poison') {
