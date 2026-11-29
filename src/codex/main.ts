@@ -13,7 +13,7 @@ import { GameRenderer, type Frame, type FrameSnake } from '../client/renderer';
 import measured from './measured.json';
 import { themeOf } from '../client/fxtheme';
 import { startDash } from '../shared/skills';
-import { fxSound, MOTION_FX, Sfx } from '../client/sfx';
+import { fxSound, MOTION_FX, Sfx, ULT_SOUND } from '../client/sfx';
 import { SLOT_LV, SLOT_NAME, V3_BY_ID, V3_FAMILIES, V3_FAMILY, V3_SPECIES, v3Kit, type V3FamId, type V3Family, type V3Play, type V3React, type V3Skill, type V3Slot, type V3Species } from '../shared/v3';
 import type { FxKind } from '../shared/types';
 
@@ -238,7 +238,7 @@ function stepScene() {
     if (e.type === 'fx' && e.snake === me.id) {
       const nm = fxSound(e.kind, e.wk);
       if (nm) sfx.play(nm);
-    } else if (e.type === 'skill' && e.snake === me.id && !quiet.has(e.snake)) sfx.play(e.slot === 'ult' ? 'molt' : 'skill', 0.8);
+    } else if (e.type === 'skill' && e.snake === me.id && !quiet.has(e.snake)) sfx.play(e.slot === 'ult' ? (ULT_SOUND[v3s.fam] ?? 'molt') : 'skill', 0.8);
     else if (e.type === 'hit' && e.by === me.id && e.dmg > 0) sfx.play(e.dmg > 60 ? 'hitBig' : 'hit', 0.8);
   }
   if (!me.alive || (loop && sceneT > curLen)) setupScene();

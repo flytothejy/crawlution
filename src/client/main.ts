@@ -11,7 +11,7 @@ import { kitOf, V3_ROSTER } from '../shared/kit';
 import { SLOT_NAME, V3_BY_ID, V3_FAMILIES, V3_FAMILY, type V3FamId } from '../shared/v3';
 import { Input } from './input';
 import { famColor, GameRenderer, lookKey, type Frame, type FrameSnake } from './renderer';
-import { fxSound, MOTION_FX, Sfx } from './sfx';
+import { fxSound, MOTION_FX, Sfx, ULT_SOUND } from './sfx';
 import { loadSettings, saveSettings, SECTIONS, SON_POWER, type Settings } from './settings';
 import { platform } from './platform';
 import { applyMatch, evoNode, levelInfo, parseProfile, stars, unlock, unlockState, type Gains, type Profile } from '../shared/progress';
@@ -240,7 +240,7 @@ function playSounds(s: Snapshot, byId: Map<number, SnakeView>) {
       case 'skill': {
         const quiet = motionIds.has(e.snake); // 예고 동작이 있는 기술은 모션 소리가 대신한다
         if (e.snake === me) {
-          if (e.slot === 'ult') (sfx.play('molt'), sfx.buzz([40, 30, 120]));
+          if (e.slot === 'ult') (sfx.play(ULT_SOUND[v3Of(LO.species).fam] ?? 'molt'), sfx.buzz([40, 30, 120]));
           else (quiet || sfx.play('skill'), sfx.buzz(30));
         } else if (near(e.x, e.y) && !quiet) sfx.play('skill', e.slot === 'ult' ? 0.6 : 0.25);
         break;
@@ -902,7 +902,7 @@ function buildSelect() {
   go.disabled = st !== 'open' && st !== 'ready';
   go.classList.toggle('evo', st === 'ready');
   go.innerHTML = st === 'open' ? '이 크롤러로 시작' : st === 'ready' ? `🧬 진화시키기 · ${amberHtml(n.cost)}` : st === 'needAmber' ? `앰버가 ${(n.cost - PF.amber).toLocaleString('ko-KR')} 모자라요` : st === 'needStars' ? `${v3Of(n.parent!).name} 숙련 ★1이 필요해요` : `먼저 ${v3Of(n.parent!).name}로 진화해요`;
-  $('famTabs').querySelectorAll<HTMLButtonElement>('[data-vf]').forEach((el) => (el.onclick = () => ((selFam = el.dataset.vf as V3FamId), (selId = ''), sfx.play('click'), buildSelect())));
+  $('famTabs').querySelectorAll<HTMLButtonElement>('[data-vf]').forEach((el) => (el.onclick = () => ((selFam = el.dataset.vf as V3FamId), (selId = ''), sfx.play('tab'), buildSelect())));
   $('evoTree').querySelectorAll<HTMLButtonElement>('[data-s]').forEach(
     (el) =>
       (el.onclick = () => {
@@ -924,7 +924,7 @@ function selNext() {
       LO.species = selId;
       LO.form = formsOf(selId)[0].id;
       saveLoadout();
-      sfx.play('molt');
+      sfx.play('unlock');
       platform.happyTime();
       buildSelect();
       const el = $('evoTree').querySelector<HTMLElement>(`[data-s="${selId}"]`);
@@ -937,7 +937,7 @@ function selNext() {
   startGame();
 }
 function selBack() {
-  sfx.play('click');
+  sfx.play('back');
   $('select').classList.add('hidden');
   showHome();
 }
@@ -987,6 +987,7 @@ async function startGame() {
   for (const id of ['start', 'select', 'over', 'gain']) $(id).classList.add('hidden');
   for (const id of ['stats', 'board', 'minimap', 'gauge', 'hpbar', 'lives', 'abil', 'timer', 'setBtnG']) $(id).classList.remove('hidden');
   sfx.unlock();
+  sfx.play('start');
   $('feed').innerHTML = '';
   snaps.length = 0;
   offset = null;
@@ -1142,7 +1143,7 @@ function closeSettings() {
   settingsOpen = false;
   $('settings').classList.add('hidden');
   if (playing) (host?.pause(document.hidden), platform.gameplayStart());
-  sfx.play('click');
+  sfx.play('back');
 }
 
 async function boot() {

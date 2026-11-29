@@ -8,7 +8,38 @@ export type SoundName =
   | 'skill' | 'molt' | 'kill' | 'crush' | 'ring'
   | 'warn' | 'lifeLost' | 'respawn' | 'captured' | 'win' | 'lose' | 'click' | 'ready'
   // 기술 모션 소리(예고 → 발동 → 타격)
-  | 'windup' | 'windupWing' | 'dash' | 'wingDash' | 'heave' | 'slam' | 'land' | 'brace' | 'flit' | 'impact';
+  | 'windup' | 'windupWing' | 'dash' | 'wingDash' | 'heave' | 'slam' | 'land' | 'brace' | 'flit' | 'impact'
+  // 녹음 소리만 있는 것(합성 소리 없음)
+  | 'back' | 'tab' | 'unlock' | 'start'
+  | 'ultBeetle' | 'ultCentipede' | 'ultMantis' | 'ultDragonfly' | 'ultBee' | 'ultAnt' | 'ultSpider' | 'ultButterfly';
+
+// 시험용 녹음 효과음. ElevenLabs 무료 플랜으로 만든 것이라 출시 빌드에 쓰면 안 된다(src/client/sfx/README.md).
+// 파일이 있는 소리는 녹음으로, 없는 소리는 아래 합성 소리로 낸다. 주소에 ?synth=1 을 붙이면 합성 소리만 낸다.
+const FILES = import.meta.glob('./sfx/*.mp3', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+const SAMPLE_URL: Record<string, string> = {};
+for (const [p, u] of Object.entries(FILES)) SAMPLE_URL[p.slice(6, -4)] = u;
+/** 녹음 소리 기본 크기(파일은 모두 최대 -1dB로 맞춰 둠) */
+const SVOL: Partial<Record<SoundName, number>> = {
+  eat: 0.28, eatBig: 0.42, gem: 0.45, like: 0.5, yuck: 0.45,
+  hit: 0.38, hitBig: 0.5, crit: 0.6, hurt: 0.45, hurtBig: 0.6, block: 0.4,
+  skill: 0.45, windup: 0.45, windupWing: 0.4, dash: 0.45, wingDash: 0.45, heave: 0.45, slam: 0.65, land: 0.5, brace: 0.45, flit: 0.35, impact: 0.55,
+  molt: 0.55, kill: 0.5, crush: 0.6, ring: 0.45, warn: 0.5, lifeLost: 0.55, respawn: 0.45, captured: 0.5, win: 0.55, lose: 0.5,
+  click: 0.32, back: 0.3, tab: 0.28, ready: 0.35, unlock: 0.6, start: 0.55,
+};
+/** 자주 나는 소리는 음높이를 살짝씩 바꿔 덜 질리게 */
+const VARY = new Set<SoundName>(['eat', 'eatBig', 'gem', 'hit', 'hitBig', 'hurt', 'hurtBig', 'block', 'kill', 'flit', 'land']);
+/** 같은 소리 최소 간격(ms) */
+const GATE: Partial<Record<SoundName, number>> = { eat: 55, eatBig: 80, hit: 45, hitBig: 60, hurt: 70, hurtBig: 90, block: 80, ready: 400 };
+/** 녹음만 있는 소리가 아직 안 풀렸을 때 대신 낼 합성 소리 */
+const SYNTH_STANDIN: Partial<Record<SoundName, SoundName>> = {
+  back: 'click', tab: 'click', unlock: 'molt', start: 'respawn',
+  ultBeetle: 'molt', ultCentipede: 'molt', ultMantis: 'molt', ultDragonfly: 'molt', ultBee: 'molt', ultAnt: 'molt', ultSpider: 'molt', ultButterfly: 'molt',
+};
+/** 계열별 필살기 소리 */
+export const ULT_SOUND: Record<string, SoundName> = {
+  beetle: 'ultBeetle', centipede: 'ultCentipede', mantis: 'ultMantis', dragonfly: 'ultDragonfly',
+  bee: 'ultBee', ant: 'ultAnt', spider: 'ultSpider', butterfly: 'ultButterfly',
+};
 
 /** 기술 이펙트 → 모션 소리. 없으면 null(일반 기술 소리) */
 export function fxSound(kind: string, wk?: string): SoundName | null {
@@ -55,6 +86,9 @@ export class Sfx {
   private master: GainNode | null = null;
   private noiseBuf: AudioBuffer | null = null;
   private last = new Map<string, number>();
+  private buf = new Map<string, AudioBuffer>();
+  private loading = false;
+  readonly samples = typeof location === 'undefined' || !/[?&]synth=1/.test(location.search);
   sound = load(KEY_SND);
   volume = 0.8;
   vibe = load(KEY_VIB);
@@ -79,10 +113,38 @@ export class Sfx {
         const d = this.noiseBuf.getChannelData(0);
         for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
       }
+      this.loadSamples();
       if (this.ctx.state === 'suspended') void this.ctx.resume();
     } catch {
       this.ctx = null;
     }
+  }
+
+  /** 녹음 소리 풀기. 다 풀리기 전에는 합성 소리로 낸다 */
+  private loadSamples() {
+    if (this.loading || !this.ctx || !this.samples) return;
+    this.loading = true;
+    const ctx = this.ctx;
+    for (const [name, url] of Object.entries(SAMPLE_URL)) {
+      fetch(url)
+        .then((r) => r.arrayBuffer())
+        .then((b) => ctx.decodeAudioData(b))
+        .then((ab) => void this.buf.set(name, ab))
+        .catch(() => {
+          /* 못 풀면 합성 소리 */
+        });
+    }
+  }
+
+  private sample(b: AudioBuffer, vol: number, vary: boolean) {
+    const ctx = this.ctx!;
+    const src = ctx.createBufferSource();
+    src.buffer = b;
+    if (vary) src.playbackRate.value = 0.93 + Math.random() * 0.14;
+    const g = ctx.createGain();
+    g.gain.value = vol;
+    src.connect(g).connect(this.master!);
+    src.start();
   }
 
   setSound(on: boolean) {
@@ -152,6 +214,14 @@ export class Sfx {
   /** 소리 재생. k: 크기 배율(멀리서 난 소리는 작게) */
   play(name: SoundName, k = 1) {
     if (!this.sound || !this.ctx || !this.master || this.ctx.state !== 'running') return;
+    const b = this.buf.get(name);
+    if (b) {
+      const g = GATE[name];
+      if (g && !this.gate(name, g)) return;
+      this.sample(b, (SVOL[name] ?? 0.5) * k, VARY.has(name));
+      return;
+    }
+    if (name in SYNTH_STANDIN) name = SYNTH_STANDIN[name as keyof typeof SYNTH_STANDIN]!;
     const v = (x: number) => x * k;
     switch (name) {
       case 'eat': {
