@@ -11,7 +11,7 @@ import { FAMILY, likerOf, SPECIAL_FOODS, SPECIES_BY_ID, taste, type FamilyId, ty
 import type { EnemyView, FxKind, GameEvent, MapTheme, MapView, MinionView, ProjView, RingView, SnakeView, TeleView, ZoneView } from '../shared/types';
 import { headKit, HR, type HeadKit, type HeadPart } from './heads';
 import { lookKey, lookOf } from './look';
-import { artFor } from './art';
+import { artFor, GROUND_ART } from './art';
 
 export { lookOf, lookKey };
 
@@ -222,6 +222,7 @@ export class GameRenderer {
   /** 땅에 남는 연출(갈라진 땅): 몸 아래에 그린다 */
   private crackGfx = new Graphics();
   private grounds: Shape[] = [];
+  private mapTheme: MapTheme = 'grass';
   /** 몸 위에 떠 있는 구름(독가루 안개) */
   private cloudGfx = new Graphics();
   /** 화면 전체 안개(구름 안에 들어갔을 때) */
@@ -495,7 +496,24 @@ export class GameRenderer {
       g.rect(15, 4, 2, 20).fill(0x2a2a2a);
     });
 
-    for (const theme of ['grass', 'sand', 'forest'] as MapTheme[]) this.tex['ground_' + theme] = this.makeGround(theme);
+    for (const theme of ['grass', 'sand', 'forest'] as MapTheme[]) {
+      this.tex['ground_' + theme] = this.makeGround(theme);
+      this.loadGroundArt(theme);
+    }
+  }
+
+  /** Swap in the painted floor tile once its image decodes; the drawn one stays as fallback. */
+  private loadGroundArt(theme: MapTheme) {
+    const url = GROUND_ART[theme];
+    if (!url) return;
+    const img = new Image();
+    img.onload = () => {
+      const t = Texture.from(img);
+      t.source.addressMode = 'repeat';
+      this.tex['ground_' + theme] = t;
+      if (this.mapTheme === theme && this.bg) this.bg.texture = t;
+    };
+    img.src = url;
   }
 
   /** 바닥 무늬(이음새 없이 반복) */
@@ -549,6 +567,7 @@ export class GameRenderer {
     const key = map.theme + map.rocks.map((o) => o.x.toFixed(0)).join(',');
     if (key === this.mapKey) return;
     this.mapKey = key;
+    this.mapTheme = map.theme;
     this.bg.texture = this.tex['ground_' + map.theme];
     this.deco.removeChildren().forEach((c) => c.destroy());
     this.makeDecorations(map.theme);

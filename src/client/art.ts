@@ -1,6 +1,9 @@
 /** Hand-picked illustrated portraits (ElevenLabs gpt-image-2, Creator plan), one per family for now.
  *  Keyed by family; each family's base species uses it for stage 2+ (stage 1 is the larva look). */
 import type { V3FamId } from '../shared/v3';
+import trophyUrl from './art/ui/trophy.webp?url';
+
+export const trophyHtml = `<img class="crest" src="${trophyUrl}" alt="">`;
 
 const FILES = import.meta.glob('./art/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 
@@ -26,3 +29,15 @@ export function artFor(key: string): string | null {
   const fam = SPECIES_FAM[key.slice(0, at)];
   return fam && stage >= 2 ? FAMILY_ART[fam] ?? null : null;
 }
+
+const CRESTS = import.meta.glob('./art/crest/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+/** Round family emblem (128px), keyed by family. */
+export const CREST: Partial<Record<V3FamId, string>> = {};
+for (const [p, u] of Object.entries(CRESTS)) CREST[p.slice(12, -5) as V3FamId] = u;
+/** Inline emblem for text lines; falls back to the given emoji. */
+export const crestHtml = (fam: V3FamId | undefined, fallback = '') => (fam && CREST[fam] ? `<img class="crest" src="${CREST[fam]}" alt="">` : fallback);
+
+const GROUNDS = import.meta.glob('./art/ground/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+/** Painted floor tiles (512px, seamless), keyed by map theme. */
+export const GROUND_ART: Record<string, string> = {};
+for (const [p, u] of Object.entries(GROUNDS)) GROUND_ART[p.slice(13, -5)] = u;

@@ -9,7 +9,7 @@ import type { CardView, EnemyKind, EnemyView, GameOpts, Loadout, Snapshot, Snake
 import { createHost, type SimHost } from './host';
 import { kitOf, V3_ROSTER } from '../shared/kit';
 import { SLOT_NAME, V3_BY_ID, V3_FAMILIES, V3_FAMILY, type V3FamId } from '../shared/v3';
-import { FAMILY_ART } from './art';
+import { crestHtml, FAMILY_ART, trophyHtml } from './art';
 import { Input } from './input';
 import { famColor, GameRenderer, lookKey, type Frame, type FrameSnake } from './renderer';
 import { fxSound, MOTION_FX, OWN_SKIP, Sfx, ULT_SOUND } from './sfx';
@@ -539,7 +539,7 @@ function updateHud(latest: Snapshot) {
   if (hudKey !== hk) {
     hudKey = hk;
     stats.innerHTML = `<div class="pfw"><div class="pf" style="--c:${hex(F.color)}"><img src="${renderer.portrait(lookKey(me.species, me.stage))}" alt=""></div><span class="lv badge">Lv${me.level}</span></div>
-      <div><div class="nm ol-thin">${V3_BY_ID.get(me.species)?.fam ? V3_FAMILY[V3_BY_ID.get(me.species)!.fam].icon : ROLES[F.role].icon} ${sp.name}${S.son ? `<span class="son">🦸×${SON_POWER}</span>` : ''}</div>
+      <div><div class="nm ol-thin">${V3_BY_ID.get(me.species)?.fam ? crestHtml(V3_BY_ID.get(me.species)!.fam, V3_FAMILY[V3_BY_ID.get(me.species)!.fam].icon) : ROLES[F.role].icon} ${sp.name}${S.son ? `<span class="son">🦸×${SON_POWER}</span>` : ''}</div>
       <div class="st ol-thin">${F.stages[me.stage - 1]}${me.stage >= 3 ? ' ✨' : ''} · <span id="hLen"></span></div></div>`;
   }
   const hpk = Math.max(0, Math.min(1, me.hp / Math.max(1, me.maxHp)));
@@ -749,7 +749,7 @@ function showResult(latest: Snapshot) {
   const over = $('over');
   over.classList.toggle('win', won);
   over.classList.toggle('mid', !won && rank <= 3);
-  $('overTitle').textContent = won ? '🏆 1등! 숲의 왕' : rank <= 3 ? `${rank === 2 ? '🥈' : '🥉'} ${rank}등!` : timeUp ? `${rank}등` : '목숨을 다 썼어요';
+  $('overTitle').innerHTML = won ? `${trophyHtml} 1등! 숲의 왕` : rank <= 3 ? `${rank === 2 ? '🥈' : '🥉'} ${rank}등!` : timeUp ? `${rank}등` : '목숨을 다 썼어요';
   $('overSub').textContent = `${total}마리 중 ${rank}등 · ${timeUp ? `${Math.round(CONFIG.roundTime / 60)}분 완주` : '중간 탈락'} · Lv${me.level}`;
   countUp($('oScore'), me.score);
   $('oStage').textContent = `Lv${me.level}`;
@@ -894,7 +894,7 @@ function buildSelect() {
   const sp = SPECIES_BY_ID.get(selId)!;
   const st = unlockState(PF, selId);
   const best = PF.best.bySpecies[selId];
-  $('stepBody').innerHTML = `<div class="seldet" style="--c:${hex(VF.color)}"><div class="nm"><b class="ol">${v.name}</b><small>${VF.icon} ${VF.name} · ${VF.seat}</small></div>
+  $('stepBody').innerHTML = `<div class="seldet" style="--c:${hex(VF.color)}"><div class="nm"><b class="ol">${v.name}</b><small>${crestHtml(v.fam, VF.icon)} ${VF.name} · ${VF.seat}</small></div>
     <div class="inst">🧬 <b>${sp.instinct.name}</b> ${sp.instinct.desc}</div>
     ${st === 'open' ? `<div class="mst">숙련 ${starStr(stars(PF.mastery[selId] ?? 0).stars)}${best ? ` · 최고 ${best.toLocaleString('ko-KR')}점` : ''}</div>` : ''}
     <div class="kitlist">${kitRows(selId)}</div><div class="ultline">✨ 계열 특성 <b>${VF.trait.icon} ${VF.trait.name}</b> — ${VF.trait.desc}</div><small class="fact">${v.fact}</small></div>`;
