@@ -42,6 +42,7 @@ details.help summary { cursor: pointer; color: #6a5a3a; text-align: center; padd
 .famtabs { display: flex; gap: 5px; overflow-x: auto; scrollbar-width: none; padding: 2px 2px 6px; }
 .famtabs::-webkit-scrollbar { display: none; }
 .famtabs .ft { flex: none; display: flex; align-items: center; gap: 4px; min-height: 40px; padding: 0 10px; border: 3px solid var(--ink); border-radius: 13px; background: #fffdf3; color: var(--ink); font-family: inherit; font-size: 14px; box-shadow: 0 3px 0 var(--ink); cursor: pointer; }
+.famtabs .ft .fa { width: 30px; height: 30px; margin: -4px 0 -4px -4px; object-fit: contain; }
 .famtabs .ft small { font-size: 11px; color: #6a5a3a; }
 .famtabs .ft.on { background: color-mix(in srgb, var(--c) 55%, #fff); box-shadow: 0 0 0 3px var(--gold), 0 3px 0 var(--ink); }
 .evotree { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 10px; padding: 4px 6px 2px; }

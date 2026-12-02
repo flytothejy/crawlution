@@ -11,6 +11,7 @@ import { FAMILY, likerOf, SPECIAL_FOODS, SPECIES_BY_ID, taste, type FamilyId, ty
 import type { EnemyView, FxKind, GameEvent, MapTheme, MapView, MinionView, ProjView, RingView, SnakeView, TeleView, ZoneView } from '../shared/types';
 import { headKit, HR, type HeadKit, type HeadPart } from './heads';
 import { lookKey, lookOf } from './look';
+import { artFor } from './art';
 
 export { lookOf, lookKey };
 
@@ -3422,6 +3423,8 @@ export class GameRenderer {
 
   portrait(key: string): string {
     if (!key.includes('@') && key !== 'boss') key = `${key}@2`;
+    const art = artFor(key);
+    if (art) return art;
     const cached = this.portraits.get(key);
     if (cached) return cached;
     const look = lookOf(key);

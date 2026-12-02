@@ -9,6 +9,7 @@ import type { CardView, EnemyKind, EnemyView, GameOpts, Loadout, Snapshot, Snake
 import { createHost, type SimHost } from './host';
 import { kitOf, V3_ROSTER } from '../shared/kit';
 import { SLOT_NAME, V3_BY_ID, V3_FAMILIES, V3_FAMILY, type V3FamId } from '../shared/v3';
+import { FAMILY_ART } from './art';
 import { Input } from './input';
 import { famColor, GameRenderer, lookKey, type Frame, type FrameSnake } from './renderer';
 import { fxSound, MOTION_FX, OWN_SKIP, Sfx, ULT_SOUND } from './sfx';
@@ -880,7 +881,7 @@ function buildSelect() {
   $('sAmber').innerHTML = amberHtml(PF.amber);
   $('famTabs').innerHTML = V3_FAMILIES.map((f) => {
     const open = f.species.filter((id) => PF.unlocked.includes(id)).length;
-    return `<button class="ft${f.id === selFam ? ' on' : ''}" data-vf="${f.id}" style="--c:${hex(f.color)}"><span>${f.icon}</span>${f.name}<small>${open}/5</small></button>`;
+    return `<button class="ft${f.id === selFam ? ' on' : ''}" data-vf="${f.id}" style="--c:${hex(f.color)}">${FAMILY_ART[f.id] ? `<img class="fa" src="${FAMILY_ART[f.id]}" alt="">` : `<span>${f.icon}</span>`}${f.name}<small>${open}/5</small></button>`;
   }).join('');
   $('evoTree').innerHTML = VF.species
     .map((id, i) => {
