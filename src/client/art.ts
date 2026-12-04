@@ -1,4 +1,4 @@
-/** Hand-picked illustrated portraits (ElevenLabs gpt-image-2, Creator plan), one per family for now.
+/** Hand-picked illustrated portraits (ElevenLabs gpt-image-2, Creator plan), one per family (base species) plus one per other species.
  *  Keyed by family; each family's base species uses it for stage 2+ (stage 1 is the larva look). */
 import type { V3FamId } from '../shared/v3';
 import trophyUrl from './art/ui/trophy.webp?url';
@@ -21,13 +21,22 @@ const SPECIES_FAM: Record<string, V3FamId> = {
   'v3:swallow': 'butterfly',
 };
 
+const SPECIES_FILES = import.meta.glob('./art/species/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+/** One portrait per non-base species (Pro plan, style-matched to the family anchors), keyed by id without `v3:`. */
+export const SPECIES_ART: Record<string, string> = {};
+for (const [p, u] of Object.entries(SPECIES_FILES)) SPECIES_ART[p.slice(14, -5)] = u;
+
 /** Illustrated portrait for a `species@stage` key, or null to fall back to the drawn one. */
 export function artFor(key: string): string | null {
   const at = key.lastIndexOf('@');
   if (at < 0) return null;
   const stage = Number(key.slice(at + 1));
-  const fam = SPECIES_FAM[key.slice(0, at)];
-  return fam && stage >= 2 ? FAMILY_ART[fam] ?? null : null;
+  if (stage < 2) return null;
+  const id = key.slice(0, at);
+  const own = SPECIES_ART[id.replace(/^v3:/, '')];
+  if (own) return own;
+  const fam = SPECIES_FAM[id];
+  return fam ? FAMILY_ART[fam] ?? null : null;
 }
 
 const CRESTS = import.meta.glob('./art/crest/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
