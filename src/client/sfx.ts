@@ -13,19 +13,22 @@ export type SoundName =
   | 'back' | 'tab' | 'unlock' | 'start'
   | 'ultBeetle' | 'ultCentipede' | 'ultMantis' | 'ultDragonfly' | 'ultBee' | 'ultAnt' | 'ultSpider' | 'ultButterfly';
 
-// 시험용 녹음 효과음. ElevenLabs 무료 플랜으로 만든 것이라 출시 빌드에 쓰면 안 된다(src/client/sfx/README.md).
+// 녹음 효과음(ElevenLabs 유료 플랜, src/client/sfx/README.md).
 // 파일이 있는 소리는 녹음으로, 없는 소리는 아래 합성 소리로 낸다. 주소에 ?synth=1 을 붙이면 합성 소리만 낸다.
 const FILES = import.meta.glob('./sfx/*.mp3', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 const SAMPLE_URL: Record<string, string> = {};
 for (const [p, u] of Object.entries(FILES)) SAMPLE_URL[p.slice(6, -4)] = u;
-/** 녹음 소리 기본 크기(파일은 모두 최대 -1dB로 맞춰 둠) */
+/** 녹음 소리 기본 크기. 타격·기술·필살기는 여러 겹을 쌓아 압축한 소리라 촘촘하다(sfx/README.md) */
 const SVOL: Partial<Record<SoundName, number>> = {
-  eat: 0.28, eatBig: 0.42, gem: 0.45, like: 0.5, yuck: 0.45,
-  hit: 0.38, hitBig: 0.5, crit: 0.6, hurt: 0.45, hurtBig: 0.6, block: 0.4,
-  skill: 0.45, windup: 0.45, windupWing: 0.4, dash: 0.45, wingDash: 0.45, heave: 0.45, slam: 0.65, land: 0.5, brace: 0.45, flit: 0.35, impact: 0.55,
-  molt: 0.55, kill: 0.5, crush: 0.6, ring: 0.45, warn: 0.5, lifeLost: 0.55, respawn: 0.45, captured: 0.5, win: 0.55, lose: 0.5,
+  eat: 0.22, eatBig: 0.32, gem: 0.4, like: 0.5, yuck: 0.45,
+  hit: 0.4, hitBig: 0.55, crit: 0.6, hurt: 0.45, hurtBig: 0.6, block: 0.4,
+  skill: 0.7, windup: 0.55, windupWing: 0.5, dash: 0.6, wingDash: 0.6, heave: 0.6, slam: 0.8, land: 0.5, brace: 0.5, flit: 0.4, impact: 0.7,
+  molt: 0.8, kill: 0.65, crush: 0.7, ring: 0.45, warn: 0.5, lifeLost: 0.55, respawn: 0.45, captured: 0.5, win: 0.55, lose: 0.5,
   click: 0.32, back: 0.3, tab: 0.28, ready: 0.35, unlock: 0.6, start: 0.55,
+  ultBeetle: 1, ultCentipede: 1, ultMantis: 1, ultDragonfly: 1, ultBee: 1, ultAnt: 1, ultSpider: 1, ultButterfly: 1,
 };
+/** 자잘한 소리(먹기·작은 타격): 기술·필살기가 나는 동안 잠깐 줄여 큰 소리가 묻히지 않게 */
+const LOW = new Set<string>(['eat', 'eatBig', 'gem', 'hit', 'hurt', 'block', 'flit']);
 /** 자주 나는 소리는 음높이를 살짝씩 바꿔 덜 질리게 */
 const VARY = new Set<SoundName>(['eat', 'eatBig', 'gem', 'hit', 'hitBig', 'hurt', 'hurtBig', 'block', 'kill', 'flit', 'land']);
 /** 같은 소리 최소 간격(ms) */
@@ -100,6 +103,7 @@ function save(key: string, on: boolean) {
 export class Sfx {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
+  private low: GainNode | null = null;
   private noiseBuf: AudioBuffer | null = null;
   private last = new Map<string, number>();
   private buf = new Map<string, AudioBuffer>();
@@ -118,11 +122,16 @@ export class Sfx {
         if (!AC) return;
         this.ctx = new AC();
         this.master = this.ctx.createGain();
-        this.master.gain.value = 0.7 * this.volume;
-        // 너무 큰 소리가 겹쳐도 찢어지지 않게
+        this.master.gain.value = 0.85 * this.volume;
+        this.low = this.ctx.createGain();
+        this.low.connect(this.master);
+        // 여러 소리가 겹쳐도 찢어지지 않게(소리마다 이미 압축돼 있어 가볍게만)
         const comp = this.ctx.createDynamicsCompressor();
-        comp.threshold.value = -14;
-        comp.ratio.value = 6;
+        comp.threshold.value = -10;
+        comp.knee.value = 8;
+        comp.ratio.value = 4;
+        comp.attack.value = 0.003;
+        comp.release.value = 0.15;
         this.master.connect(comp).connect(this.ctx.destination);
         const len = this.ctx.sampleRate * 0.5;
         this.noiseBuf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
@@ -171,14 +180,14 @@ export class Sfx {
     if (!b) return this.play(tier, k);
     if (tier === 'hit') {
       if (!this.gate('hit', 45)) return;
-      this.sample(b, 0.42 * k, true, 1, BITE[fam]);
+      this.sample(b, 0.36 * k, true, 1, BITE[fam], true);
     } else if (tier === 'hitBig') {
       if (!this.gate('hitBig', 60)) return;
-      this.sample(b, 0.62 * k, false, 0.8 + Math.random() * 0.05, BITE[fam]);
+      this.sample(b, 0.55 * k, false, 0.86 + Math.random() * 0.05, BITE[fam]);
     } else {
-      this.sample(b, 0.62 * k, false, 0.84, BITE[fam]);
+      this.sample(b, 0.55 * k, false, 0.88, BITE[fam]);
       const c = this.buf.get('crit');
-      if (c) this.sample(c, 0.38 * k, false, 1, 'crit');
+      if (c) this.sample(c, 0.5 * k, false, 1, 'crit');
       else this.play('crit', 0.6 * k);
     }
   }
@@ -191,10 +200,22 @@ export class Sfx {
     if (!this.sound || !this.ctx || !this.master || this.ctx.state !== 'running') return;
     const b = this.buf.get(SKILL[fam] ?? '');
     if (!b) return soft ? undefined : this.play('skill', k);
-    this.sample(b, (soft ? 0.44 : 0.52) * k, false, SLOT_RATE[slot] ?? 1, SKILL[fam] + (soft ? '(soft)' : ''));
+    this.duck(soft ? 0.6 : 0.4, 0.35);
+    this.sample(b, (soft ? 0.6 : 0.85) * k, false, SLOT_RATE[slot] ?? 1, SKILL[fam] + (soft ? '(soft)' : ''));
   }
 
-  private sample(b: AudioBuffer, vol: number, vary: boolean, rate = 1, key = '') {
+  /** 자잘한 소리를 잠깐(sec초) depth배로 줄였다가 되돌린다 */
+  private duck(depth: number, sec: number) {
+    const g = this.low?.gain, t = this.ctx!.currentTime;
+    if (!g) return;
+    g.cancelScheduledValues(t);
+    g.setValueAtTime(g.value, t);
+    g.linearRampToValueAtTime(depth, t + 0.02);
+    g.setValueAtTime(depth, t + sec);
+    g.linearRampToValueAtTime(1, t + sec + 0.25);
+  }
+
+  private sample(b: AudioBuffer, vol: number, vary: boolean, rate = 1, key = '', low = LOW.has(key)) {
     const ctx = this.ctx!;
     (globalThis as { __sfxLog?: string[] }).__sfxLog?.push(key + '@' + rate.toFixed(2));
     const src = ctx.createBufferSource();
@@ -202,7 +223,7 @@ export class Sfx {
     src.playbackRate.value = vary ? rate * (0.93 + Math.random() * 0.14) : rate;
     const g = ctx.createGain();
     g.gain.value = vol;
-    src.connect(g).connect(this.master!);
+    src.connect(g).connect(low && this.low ? this.low : this.master!);
     src.start();
   }
 
@@ -213,7 +234,7 @@ export class Sfx {
   }
   setVolume(v: number) {
     this.volume = Math.max(0, Math.min(1, v));
-    if (this.master) this.master.gain.value = 0.7 * this.volume;
+    if (this.master) this.master.gain.value = 0.85 * this.volume;
   }
   setVibe(on: boolean) {
     this.vibe = on;
@@ -277,6 +298,8 @@ export class Sfx {
     if (b) {
       const g = GATE[name];
       if (g && !this.gate(name, g)) return;
+      if (name.startsWith('ult')) this.duck(0.25, 0.9);
+      else if (name === 'molt' || name === 'skill') this.duck(0.45, 0.5);
       this.sample(b, (SVOL[name] ?? 0.5) * k, VARY.has(name), 1, name);
       return;
     }
