@@ -11,7 +11,7 @@ import { FAMILY, likerOf, SPECIAL_FOODS, SPECIES_BY_ID, taste, type FamilyId, ty
 import type { EnemyView, FxKind, GameEvent, MapTheme, MapView, MinionView, ProjView, RingView, SnakeView, TeleView, ZoneView } from '../shared/types';
 import { headKit, HR, type HeadKit, type HeadPart } from './heads';
 import { lookKey, lookOf } from './look';
-import { artFor, GROUND_ART, HEAD_CENTER, headArtFor } from './art';
+import { artFor, FOOD_ART, FOOD_FILL, GROUND_ART, HEAD_CENTER, headArtFor } from './art';
 
 export { lookOf, lookKey };
 
@@ -519,6 +519,20 @@ export class GameRenderer {
     }
   }
 
+  private itemArt = new Map<string, Texture | null>();
+  /** 그림 한 장을 텍스처로(해상도 2). 풀리기 전에는 null을 돌려주고, 부른 쪽이 코드 그림을 쓴다 */
+  private art(name: string): Texture | null {
+    const hit = this.itemArt.get(name);
+    if (hit !== undefined) return hit;
+    this.itemArt.set(name, null);
+    const url = FOOD_ART[name];
+    if (url) {
+      const img = new Image();
+      img.onload = () => this.itemArt.set(name, new Texture({ source: new ImageSource({ resource: img, resolution: 2 }) }));
+      img.src = url;
+    }
+    return null;
+  }
   private headArt = new Map<string, Texture | HTMLImageElement>();
   /** 그림 머리판으로 바꾼다. 그림이 풀리기 전에는 코드 머리판이 그대로 보인다(같은 중심·크기라 바뀌어도 튀지 않음) */
   private paintHead(sp: Sprite, url: string) {
@@ -4420,12 +4434,13 @@ export class GameRenderer {
         gl.tint = 0xffc21a;
         gl.scale.set(((r * 6.5) / 96) * (1 + 0.25 * Math.sin(ph * 2)));
         gl.alpha = 0.95;
-        const d = take(this.foodSprites, this.foodLayer, used++, this.tex.honeydrop);
-        d.anchor.set(0.5, 0.6);
+        const hon = this.art('honey');
+        const d = take(this.foodSprites, this.foodLayer, used++, hon ?? this.tex.honeydrop);
+        d.anchor.set(0.5, hon ? 0.5 : 0.6);
         d.position.set(x, y + Math.sin(ph) * 3);
         d.tint = 0xffffff;
         d.rotation = Math.sin(ph * 0.8) * 0.15;
-        d.scale.set(((r * 2.6) / 64) * (1 + 0.08 * Math.sin(ph * 2.2)));
+        d.scale.set((hon ? (r * 2.8) / FOOD_FILL / hon.width : (r * 2.6) / 64) * (1 + 0.08 * Math.sin(ph * 2.2)));
         if (Math.random() < 0.025) this.spawnParticle(x + (Math.random() - 0.5) * r * 2, y + (Math.random() - 0.5) * r * 2, 0xffffff, 10, 0.5, 0.35);
         continue;
       }
@@ -4446,12 +4461,13 @@ export class GameRenderer {
         pl.position.set(x, y + bob);
         pl.tint = mix(likerOf(sub)?.color ?? 0xffffff, 0xffffff, 0.45);
         pl.scale.set((r * 2.8) / 68);
-        const ic = take(this.foodSprites, this.foodLayer, used++, this.tex['sp_' + f.id]);
+        const spa = this.art('sp_' + f.id);
+        const ic = take(this.foodSprites, this.foodLayer, used++, spa ?? this.tex['sp_' + f.id]);
         ic.anchor.set(0.5);
         ic.position.set(x, y + bob - 1);
         ic.tint = 0xffffff;
         ic.rotation = Math.sin(ph * 0.7) * 0.12;
-        ic.scale.set(((r * 2.3) / 72) * (1 + 0.06 * Math.sin(ph * 1.6)));
+        ic.scale.set((spa ? (r * 2.4) / FOOD_FILL / spa.width : (r * 2.3) / 72) * (1 + 0.06 * Math.sin(ph * 1.6)));
         if (t !== 0) {
           const b = take(this.foodBadge, this.foodLayer, badges++, t > 0 ? this.tex.like : this.tex.hate);
           b.position.set(x + r * 1.05, y - r * 1.0 + bob);
@@ -4460,12 +4476,26 @@ export class GameRenderer {
         }
         continue;
       }
-      const s = take(this.foodSprites, this.foodLayer, used++, this.tex.food);
+      const h = Math.abs(Math.floor(x * 7 + y * 13)) % FOOD_COLORS.length;
+      // 그림 먹이: 보통은 알갱이·씨앗·구슬 세 모양을 섞어 색을 입히고, 큰 먹이·잔해는 제 색 그대로
+      const pa = this.art(kind === 1 ? 'food_big' : kind === 2 ? 'remains' : ['food_a', 'food_b', 'food_c'][Math.abs(Math.floor(x * 3 + y * 5)) % 3]);
+      const s = take(this.foodSprites, this.foodLayer, used++, pa ?? this.tex.food);
       s.anchor.set(0.5);
       s.position.set(x, y + Math.sin(ph) * 2.5);
-      const h = Math.abs(Math.floor(x * 7 + y * 13)) % FOOD_COLORS.length;
-      s.tint = kind === 1 ? 0xb8ff3a : kind === 2 ? 0xffa03a : FOOD_COLORS[h];
-      s.scale.set(((r * 4.6) / 64) * pulse * (kind === 1 ? 1.3 : 1));
+      if (pa) {
+        // 은은한 빛: 그림 먹이는 테두리가 또렷한 대신 작아 보여서 먹이 색 번짐을 깐다
+        const gl = take(this.foodBack, this.foodBackLayer, back++, this.tex.glow);
+        gl.position.set(x, y + Math.sin(ph) * 2.5);
+        gl.tint = kind === 1 ? 0xb8ff3a : kind === 2 ? 0xffa03a : FOOD_COLORS[h];
+        gl.scale.set(((r * (kind === 1 ? 4.4 : 4)) / 96) * pulse);
+        gl.alpha = 0.55;
+        s.tint = kind === 0 ? mix(FOOD_COLORS[h], 0xffffff, 0.15) : 0xffffff;
+        s.rotation = kind === 2 ? (x * 0.37) % 6.28 : Math.sin(ph * 0.6) * 0.1;
+        s.scale.set(((r * (kind === 1 ? 2.6 : kind === 2 ? 2.8 : 2.8)) / FOOD_FILL / pa.width) * (kind === 0 ? 0.95 + 0.08 * Math.sin(ph * 1.3) : pulse));
+      } else {
+        s.tint = kind === 1 ? 0xb8ff3a : kind === 2 ? 0xffa03a : FOOD_COLORS[h];
+        s.scale.set(((r * 4.6) / 64) * pulse * (kind === 1 ? 1.3 : 1));
+      }
     }
     for (let i = used; i < this.foodSprites.length; i++) this.foodSprites[i].visible = false;
     for (let i = back; i < this.foodBack.length; i++) this.foodBack[i].visible = false;

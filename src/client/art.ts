@@ -74,3 +74,10 @@ export function headArtFor(key: string, shape?: string): string | null {
   }
   return HEAD_ART[bare] ?? null;
 }
+
+const FOOD_FILES = import.meta.glob('./art/food/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+/** 먹이 그림(256×256, 해상도 2, 물건이 가운데 220px 안에 꽉 차게). food_a·b·c는 밝은 회백색이라 먹이 색으로 물들인다 */
+export const FOOD_ART: Record<string, string> = {};
+for (const [p, u] of Object.entries(FOOD_FILES)) FOOD_ART[p.slice(11, -5)] = u;
+/** 그림 틀(논리 128) 대비 물건 크기 비율 */
+export const FOOD_FILL = 220 / 256;
