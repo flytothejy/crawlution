@@ -223,6 +223,7 @@ function playSounds(s: Snapshot, byId: Map<number, SnakeView>) {
         } else sfx.play(e.big ? 'eatBig' : 'eat');
         break;
       case 'hit': {
+        if ((e.by === me || e.snake === me) && e.dmg > 0 && e.kind !== 'poison') sfx.music.action();
         if (e.by === me && e.snake !== me) {
           if (e.blocked) sfx.play('block', 0.6);
           else if (e.kind === 'crit' || e.kind === 'ult') (sfx.bite(v3Of(LO.species).fam, 'crit'), sfx.buzz(45));
@@ -278,16 +279,18 @@ function playSounds(s: Snapshot, byId: Map<number, SnakeView>) {
         break;
       case 'lifeLost':
         sfx.play('lifeLost');
+        sfx.music.set('down');
         sfx.buzz([160, 80, 160]);
         break;
       case 'respawn':
-        if (e.snake === me) sfx.play('respawn');
+        if (e.snake === me) (sfx.play('respawn'), sfx.music.set('calm'));
         break;
       case 'captured':
         if (e.snake === me) (sfx.play('captured'), sfx.buzz(260));
         break;
       case 'end':
         sfx.play(e.rank <= 3 ? 'win' : 'lose');
+        sfx.music.set('home');
         sfx.buzz(e.rank === 1 ? [80, 60, 80, 60, 200] : 120);
         break;
     }
@@ -956,6 +959,7 @@ function openSelect() {
 function showHome() {
   for (const id of ['over', 'gain', 'select']) $(id).classList.add('hidden');
   $('start').classList.remove('hidden');
+  sfx.music.set('home');
   buildHome();
 }
 function buildHome() {
@@ -989,6 +993,7 @@ async function startGame() {
   for (const id of ['stats', 'board', 'minimap', 'gauge', 'hpbar', 'lives', 'abil', 'timer', 'setBtnG']) $(id).classList.remove('hidden');
   sfx.unlock();
   sfx.play('start');
+  sfx.music.set('calm'); // 베이스·북이 다음 마디부터 들어온다
   $('feed').innerHTML = '';
   snaps.length = 0;
   offset = null;
@@ -1069,6 +1074,7 @@ function applySettings() {
   b.style.setProperty('--bz', String({ s: 0.82, m: 1, l: 1.2 }[S.btnSize]));
   sfx.setSound(S.sound);
   sfx.setVolume(S.volume);
+  sfx.music.setOn(S.music);
   sfx.setVibe(S.vibe);
   renderer.opts.shake = S.shake;
   renderer.opts.labels = S.labels;

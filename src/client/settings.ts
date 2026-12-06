@@ -9,6 +9,7 @@ export interface Settings {
   hand: 'right' | 'left';
   btnSize: 's' | 'm' | 'l';
   sound: boolean;
+  music: boolean;
   volume: number; // 0~1
   vibe: boolean;
   shake: boolean;
@@ -22,7 +23,7 @@ export const SON_POWER = 5;
 const KEY = 'crawlution.settings';
 
 export function defaultSettings(): Settings {
-  return { son: false, bots: 20, map: 'random', hand: 'right', btnSize: 'm', sound: true, volume: 0.8, vibe: true, shake: true, labels: true, numbers: true, quality: 'auto' };
+  return { son: false, bots: 20, map: 'random', hand: 'right', btnSize: 'm', sound: true, music: true, volume: 0.8, vibe: true, shake: true, labels: true, numbers: true, quality: 'auto' };
 }
 
 export function loadSettings(): Settings {
@@ -73,6 +74,7 @@ export const SECTIONS: { title: string; rows: Row[] }[] = [
     title: '🔊 소리',
     rows: [
       { key: 'sound', kind: 'toggle', icon: '🔊', label: '효과음' },
+      { key: 'music', kind: 'toggle', icon: '🎵', label: '배경음악' },
       { key: 'volume', kind: 'range', icon: '🎚️', label: '음량' },
       { key: 'vibe', kind: 'toggle', icon: '📳', label: '진동' },
     ],

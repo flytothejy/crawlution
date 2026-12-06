@@ -1,5 +1,6 @@
-// 효과음·진동. 소리 파일 없이 WebAudio로 즉석에서 합성한다(한 파일 빌드를 가볍게).
+// 효과음·진동·배경음악. 녹음 소리를 쓰고, 녹음이 없거나 아직 안 풀린 소리는 WebAudio로 합성한다.
 import { platform } from './platform';
+import { Music } from './music';
 // 진동은 navigator.vibrate가 있는 기기(안드로이드 등)에서만 동작한다.
 
 export type SoundName =
@@ -112,6 +113,8 @@ export class Sfx {
   sound = load(KEY_SND);
   volume = 0.8;
   vibe = load(KEY_VIB);
+  /** 배경음악(같은 AudioContext를 쓴다) */
+  readonly music = new Music();
   readonly canVibrate = typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function';
 
   /** 사용자가 처음 누를 때 불러야 소리가 난다(모바일 브라우저 규칙) */
@@ -133,6 +136,7 @@ export class Sfx {
         comp.attack.value = 0.003;
         comp.release.value = 0.15;
         this.master.connect(comp).connect(this.ctx.destination);
+        this.music.attach(this.ctx, comp);
         const len = this.ctx.sampleRate * 0.5;
         this.noiseBuf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
         const d = this.noiseBuf.getChannelData(0);
@@ -201,6 +205,7 @@ export class Sfx {
     const b = this.buf.get(SKILL[fam] ?? '');
     if (!b) return soft ? undefined : this.play('skill', k);
     this.duck(soft ? 0.6 : 0.4, 0.35);
+    if (!soft) this.music.action();
     this.sample(b, (soft ? 0.6 : 0.85) * k, false, SLOT_RATE[slot] ?? 1, SKILL[fam] + (soft ? '(soft)' : ''));
   }
 
@@ -235,6 +240,7 @@ export class Sfx {
   setVolume(v: number) {
     this.volume = Math.max(0, Math.min(1, v));
     if (this.master) this.master.gain.value = 0.85 * this.volume;
+    this.music.setVolume(this.volume);
   }
   setVibe(on: boolean) {
     this.vibe = on;
@@ -298,7 +304,7 @@ export class Sfx {
     if (b) {
       const g = GATE[name];
       if (g && !this.gate(name, g)) return;
-      if (name.startsWith('ult')) this.duck(0.25, 0.9);
+      if (name.startsWith('ult')) (this.duck(0.25, 0.9), this.music.duck(0.3, 1.2), this.music.action());
       else if (name === 'molt' || name === 'skill') this.duck(0.45, 0.5);
       this.sample(b, (SVOL[name] ?? 0.5) * k, VARY.has(name), 1, name);
       return;
