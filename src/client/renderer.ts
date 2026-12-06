@@ -1,5 +1,5 @@
 // 화면 그리기. 시뮬레이션 상태를 받아 그리기만 한다(상태를 바꾸지 않음).
-import { Application, BitmapFont, BitmapText, Container, Graphics, Rectangle, Sprite, Text, Texture, TilingSprite } from 'pixi.js';
+import { Application, BitmapFont, BitmapText, Container, Graphics, ImageSource, Rectangle, Sprite, Text, Texture, TilingSprite } from 'pixi.js';
 import { CONFIG } from '../shared/config';
 import { relation } from '../shared/combat';
 import { V3_BY_ID } from '../shared/v3';
@@ -11,7 +11,7 @@ import { FAMILY, likerOf, SPECIAL_FOODS, SPECIES_BY_ID, taste, type FamilyId, ty
 import type { EnemyView, FxKind, GameEvent, MapTheme, MapView, MinionView, ProjView, RingView, SnakeView, TeleView, ZoneView } from '../shared/types';
 import { headKit, HR, type HeadKit, type HeadPart } from './heads';
 import { lookKey, lookOf } from './look';
-import { artFor, GROUND_ART } from './art';
+import { artFor, GROUND_ART, headArtFor } from './art';
 
 export { lookOf, lookKey };
 
@@ -502,6 +502,20 @@ export class GameRenderer {
     }
   }
 
+  private headArt = new Map<string, Texture | HTMLImageElement>();
+  /** 그림 머리판으로 바꾼다. 그림이 풀리기 전에는 코드 머리판이 그대로 보인다(같은 자리·크기라 바뀌어도 튀지 않음) */
+  private paintHead(sp: Sprite, url: string) {
+    const hit = this.headArt.get(url);
+    if (hit instanceof Texture) return void (sp.texture = hit);
+    const img = hit ?? new Image();
+    img.addEventListener('load', () => {
+      let t = this.headArt.get(url);
+      if (!(t instanceof Texture)) this.headArt.set(url, (t = new Texture({ source: new ImageSource({ resource: img, resolution: 2 }) })));
+      if (!sp.destroyed) sp.texture = t;
+    });
+    if (!hit) ((img.src = url), this.headArt.set(url, img));
+  }
+
   /** Swap in the painted floor tile once its image decodes; the drawn one stays as fallback. */
   private loadGroundArt(theme: MapTheme) {
     const url = GROUND_ART[theme];
@@ -709,6 +723,8 @@ export class GameRenderer {
     const headBase = new Sprite(kit.base);
     headBase.anchor.set(kit.ax, kit.ay);
     head.addChild(headBase);
+    const art = headArtFor(key);
+    if (art) this.paintHead(headBase, art);
     mk(true);
     let hornSp: Sprite | null = null;
     if (kit.horn) {
