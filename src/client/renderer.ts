@@ -334,11 +334,27 @@ export class GameRenderer {
 
   private makeTextures() {
     const r = this.app.renderer;
+    // 몸 마디: 그림 머리판과 같은 화풍(짙은 갈색 외곽선 + 두 단 셀 그림자 + 왼쪽 위 하이라이트).
+    // 마디 색은 tint로 입히고, 외곽선은 tint 없이 따로 깔아(rim) 어떤 몸 색에서도 같은 갈색 선이 나온다.
     const body = new Graphics();
-    body.circle(32, 32, 32).fill(0x7c7c7c);
-    body.circle(32, 31, 28.5).fill(0xd2d2d2);
-    body.circle(31, 29, 23).fill(0xffffff);
+    body.circle(32, 32, 29.5).fill(0x9a9a9a); // 그림자 쪽(오른쪽 아래)
+    body.circle(29.5, 29, 27).fill(0xd4d4d4); // 중간 톤
+    body.circle(27.5, 26.5, 22).fill(0xffffff); // 빛 받는 쪽
+    body.circle(32, 32, 31.5).stroke({ width: 0.01, color: 0, alpha: 0 }); // 64×64 틀 유지
     this.tex.body = r.generateTexture({ target: body, resolution: 2 });
+    const rim = new Graphics();
+    rim.circle(32, 32, 32).fill(0x2a1a0e);
+    this.tex.rim = r.generateTexture({ target: rim, resolution: 2 });
+    // 털 있는 몸(벌·나비·털거미): 외곽선이 보송한 털 끝 모양
+    const fur = new Graphics();
+    const spikes = 30, pts: number[] = [];
+    for (let k = 0; k < spikes * 2; k++) {
+      const a = (k / (spikes * 2)) * Math.PI * 2, rr = k % 2 ? 29 : 34;
+      pts.push(34 + Math.cos(a) * rr, 34 + Math.sin(a) * rr);
+    }
+    fur.poly(pts).fill(0x2a1a0e);
+    fur.circle(34, 34, 31).fill(0x2a1a0e);
+    this.tex.furRim = r.generateTexture({ target: fur, resolution: 2 });
 
     const shine = new Graphics();
     shine.ellipse(20, 12, 14, 8).fill({ color: 0xffffff, alpha: 0.75 });
@@ -3501,6 +3517,11 @@ export class GameRenderer {
     for (let i = n - 1; i >= 1; i--) {
       const [x, y] = pts[i];
       const taper = i > n - 3 ? 0.85 : 1;
+      const rimSp = new Sprite(look.pattern === 'fuzzy' ? this.tex.furRim : this.tex.rim);
+      rimSp.anchor.set(0.5);
+      rimSp.position.set(x, y);
+      rimSp.scale.set(scale * taper);
+      c.addChild(rimSp);
       const b = new Sprite(this.tex.body);
       b.anchor.set(0.5);
       b.position.set(x, y);
@@ -4669,9 +4690,15 @@ export class GameRenderer {
         leg.alpha = fade;
       }
       if (i === 0) continue;
+      const bs = scale * taper * wiggle * unit * lift * bodyW * hzOf(i);
+      const rimSp = this.bodyPool.take(fuzzy ? this.tex.furRim : this.tex.rim);
+      rimSp.position.set(x, y);
+      rimSp.scale.set(bs * (fuzzy ? 1.02 : 1));
+      if (fuzzy) rimSp.rotation = dirA + i * 0.4;
+      rimSp.alpha = (blink ? 0.45 : 1) * fade;
       const b = this.bodyPool.take(this.tex.body);
       b.position.set(x, y);
-      b.scale.set(scale * taper * wiggle * unit * lift * bodyW * hzOf(i));
+      b.scale.set(bs);
       const stripeOn = swarm ? i % 3 === 0 : Math.floor(i / 2) % 2 === 1;
       b.tint = tint(lamp && i >= n - 3 ? 0xf0ff9a : stripeOn ? look.stripe : look.body);
       b.alpha = (blink ? 0.45 : 1) * fade;
