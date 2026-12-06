@@ -1,12 +1,16 @@
-"""Cut a 2x2 sheet of top-down heads into game head plates.
-Each plate: 440x320 RGBA webp, head capsule centre at (160,160), capsule radius 84 px (= 42 units at resolution 2),
+"""Cut a 2x2 sheet (names in reading order, each optionally name:r90 / name:r-90 / name:flip to turn it to face right) of top-down heads into game head plates.
+Each plate: 720x440 RGBA webp, head capsule centre at (220,220), capsule radius 84 px (= 42 units at resolution 2),
 facing right - the same frame as the code-drawn head plate in src/client/heads.ts (FW 220, FH 160, C 80, HR 40)."""
 import sys, os, numpy as np
 from PIL import Image
 from scipy import ndimage
 sys.path.insert(0, '/home/claude/art'); from cutlib import key, load
-W, H, CX, CY, R = 440, 320, 160, 160, 84
-def plate(rgba, name, out):
+W, H, CX, CY, R = 720, 440, 220, 220, 84
+def plate(rgba, name, out, op=''):
+    if op:  # turn the cell so the head faces right: r90 = 90 deg counter-clockwise, r-90 = clockwise, flip = mirror left-right
+        im0 = Image.fromarray(rgba.clip(0, 255).astype(np.uint8), 'RGBA')
+        im0 = im0.transpose(Image.FLIP_LEFT_RIGHT) if op == 'flip' else im0.rotate(int(op[1:]), expand=True)
+        rgba = np.array(im0).astype(np.float32)
     a = rgba[..., 3] > 128
     lab, n = ndimage.label(a)
     if n == 0: raise SystemExit(f'{name}: empty')
@@ -30,5 +34,6 @@ if __name__ == '__main__':
     rgba, _ = key(load(src)); h, w = rgba.shape[:2]
     for i, nm in enumerate(names):
         if nm == '-': continue
+        nm, _, op = nm.partition(':')
         r, c = divmod(i, 2)
-        plate(rgba[r * h // 2:(r + 1) * h // 2, c * w // 2:(c + 1) * w // 2].copy(), nm, out)
+        plate(rgba[r * h // 2:(r + 1) * h // 2, c * w // 2:(c + 1) * w // 2].copy(), nm, out, op)

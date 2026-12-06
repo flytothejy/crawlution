@@ -11,7 +11,7 @@ import { FAMILY, likerOf, SPECIAL_FOODS, SPECIES_BY_ID, taste, type FamilyId, ty
 import type { EnemyView, FxKind, GameEvent, MapTheme, MapView, MinionView, ProjView, RingView, SnakeView, TeleView, ZoneView } from '../shared/types';
 import { headKit, HR, type HeadKit, type HeadPart } from './heads';
 import { lookKey, lookOf } from './look';
-import { artFor, GROUND_ART, headArtFor } from './art';
+import { artFor, GROUND_ART, HEAD_CENTER, headArtFor } from './art';
 
 export { lookOf, lookKey };
 
@@ -91,6 +91,7 @@ interface SnakeGfx {
   headBase: Sprite;
   parts: PartSprite[];
   hornSp: Sprite | null; // 돌진 때 크게 보여 줄 뿔
+  painted: boolean; // 그림 머리판(뿔이 그림에 들어 있다)
   label: Text;
 }
 
@@ -503,15 +504,16 @@ export class GameRenderer {
   }
 
   private headArt = new Map<string, Texture | HTMLImageElement>();
-  /** 그림 머리판으로 바꾼다. 그림이 풀리기 전에는 코드 머리판이 그대로 보인다(같은 자리·크기라 바뀌어도 튀지 않음) */
+  /** 그림 머리판으로 바꾼다. 그림이 풀리기 전에는 코드 머리판이 그대로 보인다(같은 중심·크기라 바뀌어도 튀지 않음) */
   private paintHead(sp: Sprite, url: string) {
     const hit = this.headArt.get(url);
-    if (hit instanceof Texture) return void (sp.texture = hit);
+    const use = (t: Texture) => ((sp.texture = t), sp.anchor.set(HEAD_CENTER / t.width, HEAD_CENTER / t.height));
+    if (hit instanceof Texture) return use(hit);
     const img = hit ?? new Image();
     img.addEventListener('load', () => {
       let t = this.headArt.get(url);
       if (!(t instanceof Texture)) this.headArt.set(url, (t = new Texture({ source: new ImageSource({ resource: img, resolution: 2 }) })));
-      if (!sp.destroyed) sp.texture = t;
+      if (!sp.destroyed) use(t);
     });
     if (!hit) ((img.src = url), this.headArt.set(url, img));
   }
@@ -723,7 +725,7 @@ export class GameRenderer {
     const headBase = new Sprite(kit.base);
     headBase.anchor.set(kit.ax, kit.ay);
     head.addChild(headBase);
-    const art = headArtFor(key);
+    const art = headArtFor(key, look.shape);
     if (art) this.paintHead(headBase, art);
     mk(true);
     let hornSp: Sprite | null = null;
@@ -737,7 +739,7 @@ export class GameRenderer {
     this.headLayer.addChild(head);
     this.labelLayer.addChild(label);
     g = {
-      species: key, level: s.level, kit, head, wings, stinger, headBase, parts, hornSp, label, bw,
+      species: key, level: s.level, kit, head, wings, stinger, headBase, parts, hornSp, label, bw, painted: !!art,
     };
     this.snakes.set(s.id, g);
     return g;
@@ -4815,7 +4817,12 @@ export class GameRenderer {
       }
       sp.alpha = (blink ? 0.45 : 1) * fade;
     }
-    if (g.hornSp && g.kit.horn) {
+    if (g.painted) {
+      // 그림 머리판은 뿔이 그림에 있으니 코드 뿔 대신 머리판을 앞으로 키운다
+      const hb = P ? P.horn : 0;
+      if (g.hornSp) g.hornSp.visible = false;
+      if (hb > 0.02) g.headBase.scale.set(hk * (1 + 0.45 * hb), hk * (1 + 0.2 * hb) * (P ? P.width : 1));
+    } else if (g.hornSp && g.kit.horn) {
       const hb = P ? P.horn : 0;
       g.hornSp.visible = hb > 0.02;
       if (hb > 0.02) {
